@@ -1,5 +1,5 @@
 //===----------------------------------------------------------------------===//
-// duckdb-fourd: types and values
+// fourd-duckdb: types and values
 //
 // Copyright (c) 2026 Keisuke Miyako
 // SPDX-License-Identifier: MIT
@@ -279,7 +279,7 @@ void FourdTypes::Convert(const FourdResult &result, idx_t column, idx_t count, V
 		    });
 		break;
 	default:
-		throw InternalException("duckdb-fourd: no conversion to %s", target.GetType().ToString());
+		throw InternalException("fourd-duckdb: no conversion to %s", target.GetType().ToString());
 	}
 }
 

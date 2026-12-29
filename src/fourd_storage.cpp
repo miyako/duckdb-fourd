@@ -1,5 +1,5 @@
 //===----------------------------------------------------------------------===//
-// duckdb-fourd: ATTACH
+// fourd-duckdb: ATTACH
 //
 // Copyright (c) 2026 Keisuke Miyako
 // SPDX-License-Identifier: MIT
@@ -105,7 +105,7 @@ static unique_ptr<Catalog> Attach(optional_ptr<StorageExtensionInfo>, ClientCont
 		}
 	}
 	if (options.access_mode != AccessMode::READ_ONLY) {
-		DUCKDB_LOG_WARNING(context, StringUtil::Format("The 4D database \"%s\" is attached read only: duckdb-fourd "
+		DUCKDB_LOG_WARNING(context, StringUtil::Format("The 4D database \"%s\" is attached read only: fourd-duckdb "
 		                                               "never writes. Add READ_ONLY to ATTACH to say so",
 		                                               name));
 		db.SetReadOnlyDatabase();

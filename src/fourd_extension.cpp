@@ -1,5 +1,5 @@
 //===----------------------------------------------------------------------===//
-// duckdb-fourd: registration
+// fourd-duckdb: registration
 //
 // Copyright (c) 2026 Keisuke Miyako
 // SPDX-License-Identifier: MIT

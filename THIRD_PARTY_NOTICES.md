@@ -1,6 +1,6 @@
 # Third-party notices
 
-duckdb-fourd itself is under the MIT License, see `LICENSE`. The binaries also contain the following.
+fourd-duckdb itself is under the MIT License, see `LICENSE`. The binaries also contain the following.
 
 ## lib4d_sql (SQLlib_4D)
 
@@ -8,7 +8,7 @@ Copyright (C) 2009 4D SAS, by Sergiy Temnikov, Laurent Esnault, Alexandre
 Morgaut and Stephane Planquart; maintained by the SQLlib_4D contributors.
 https://github.com/miyako/SQLlib_4D
 
-Offered under several licences, of which duckdb-fourd uses the BSD License:
+Offered under several licences, of which fourd-duckdb uses the BSD License:
 
     Copyright (c) 2009, 4D SAS
 

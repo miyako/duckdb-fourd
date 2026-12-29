@@ -1,5 +1,5 @@
 //===----------------------------------------------------------------------===//
-// duckdb-fourd: the C library, for the two files that touch it
+// fourd-duckdb: the C library, for the two files that touch it
 //
 // Copyright (c) 2026 Keisuke Miyako
 // SPDX-License-Identifier: MIT

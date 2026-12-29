@@ -1,5 +1,5 @@
 //===----------------------------------------------------------------------===//
-// duckdb-fourd: connections to a 4D SQL server
+// fourd-duckdb: connections to a 4D SQL server
 //
 // This is the only file that uses internals of SQLlib_4D (fourd_int.h): see "Developing" in README.md.
 //

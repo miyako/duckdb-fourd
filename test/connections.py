@@ -94,7 +94,7 @@ def make_certificates(folder):
     write("serial", "1000\n")
     for ca in ("ca", "otherca"):
         openssl(folder, "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", ca + ".key", "-out", ca + ".pem",
-                "-days", "3650", "-subj", "/CN=duckdb-fourd test " + ca, "-config", "openssl.cnf", "-extensions", "ca")
+                "-days", "3650", "-subj", "/CN=fourd-duckdb test " + ca, "-config", "openssl.cnf", "-extensions", "ca")
     openssl(folder, "req", "-newkey", "rsa:2048", "-nodes", "-keyout", "server.key", "-out", "server.csr", "-subj",
             "/CN=sql.example.test", "-config", "openssl.cnf")
     for name, start, end in (("good", "20200101000000Z", "20490101000000Z"),

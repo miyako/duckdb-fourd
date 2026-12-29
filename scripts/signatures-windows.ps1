@@ -12,7 +12,7 @@ $footer = 534
 $bare = $bytes[0..($bytes.Length - $footer - 1)]
 $tail = $bytes[($bytes.Length - $footer)..($bytes.Length - 1)]
 
-$certificate = New-SelfSignedCertificate -Type CodeSigningCert -Subject 'CN=duckdb-fourd test' `
+$certificate = New-SelfSignedCertificate -Type CodeSigningCert -Subject 'CN=fourd-duckdb test' `
     -CertStoreLocation Cert:\LocalMachine\My
 foreach ($name in 'Root', 'TrustedPublisher') {
     $store = [Security.Cryptography.X509Certificates.X509Store]::new($name, 'LocalMachine')

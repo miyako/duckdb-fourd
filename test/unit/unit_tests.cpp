@@ -1,5 +1,5 @@
 //===----------------------------------------------------------------------===//
-// duckdb-fourd: unit tests for what needs no server
+// fourd-duckdb: unit tests for what needs no server
 //
 // fourd_unit_tests          the unit tests
 // fourd_unit_tests PORT     also interrupts queries on the 4D of test/fixture/serve.sh

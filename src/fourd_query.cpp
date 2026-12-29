@@ -1,5 +1,5 @@
 //===----------------------------------------------------------------------===//
-// duckdb-fourd: fourd_query()
+// fourd-duckdb: fourd_query()
 //
 // Copyright (c) 2026 Keisuke Miyako
 // SPDX-License-Identifier: MIT

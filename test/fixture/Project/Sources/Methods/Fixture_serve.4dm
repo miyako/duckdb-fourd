@@ -1,5 +1,5 @@
 //%attributes = {"invisible":true}
-// Headless SQL server for the duckdb-fourd test suite: fills the tables with
+// Headless SQL server for the fourd-duckdb test suite: fills the tables with
 // data that is the same every time, then serves until killed. The extension
 // itself cannot write.
 var $row : Object

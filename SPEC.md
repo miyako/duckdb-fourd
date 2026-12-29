@@ -1,4 +1,4 @@
-# duckdb-fourd: query 4D from DuckDB
+# fourd-duckdb: query 4D from DuckDB
 
 Status: specification for 0.1.0. Live test port: **19836**.
 
@@ -229,7 +229,7 @@ From PDO_4D (tested against 4D 21.2) and tabularis-4d. Confirm each point agains
 
 ## A.5 Repository, CI and release
 
-- Public repository `miyako/duckdb-fourd`, default branch `main`, MIT. Files: `README.md`, `CHANGELOG.md`, `LICENSE`, `THIRD_PARTY_NOTICES.md`, `SPEC.md` (this file, kept true as decisions change), `.github/workflows/`.
+- Public repository `miyako/fourd-duckdb`, default branch `main`, MIT. Files: `README.md`, `CHANGELOG.md`, `LICENSE`, `THIRD_PARTY_NOTICES.md`, `SPEC.md` (this file, kept true as decisions change), `.github/workflows/`.
 - README: what it is in two sentences, a complete example, install, settings, types, what differs in 4D's SQL, errors, limits, developing. Plain words, no claims that a test does not back.
 - GitHub Actions pinned by commit SHA, `permissions: contents: read` by default, checkouts without persisted credentials. Pull requests run the replay suite on macOS arm64 and x86_64 (which DuckDB builds only on request, `opt_in_archs`, and does not test itself), Windows x64, Linux x86_64 and arm64.
 - macOS arm64 runners are scarce: one job per architecture that builds everything in turn, and older runs of a pull request are cancelled.

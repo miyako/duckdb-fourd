@@ -1,5 +1,5 @@
 //===----------------------------------------------------------------------===//
-// duckdb-fourd: DuckDB expressions as 4D SQL
+// fourd-duckdb: DuckDB expressions as 4D SQL
 //
 // A condition is sent only if 4D is known to return at least the rows that DuckDB would keep. The rules come from
 // probing 4D 21.2; test/live/property.py checks them with random filters. See "Pushdown" in SPEC.md.
@@ -71,7 +71,7 @@ string FourdFilter::Literal(const Value &value) {
 	case LogicalTypeId::VARCHAR:
 		return "'" + StringUtil::Replace(StringValue::Get(value), "'", "''") + "'";
 	default:
-		throw InternalException("duckdb-fourd: no literal for %s", value.type().ToString());
+		throw InternalException("fourd-duckdb: no literal for %s", value.type().ToString());
 	}
 }
 

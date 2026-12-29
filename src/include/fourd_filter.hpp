@@ -1,5 +1,5 @@
 //===----------------------------------------------------------------------===//
-// duckdb-fourd: DuckDB expressions as 4D SQL
+// fourd-duckdb: DuckDB expressions as 4D SQL
 //
 // Copyright (c) 2026 Keisuke Miyako
 // SPDX-License-Identifier: MIT

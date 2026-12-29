@@ -1,4 +1,4 @@
-# duckdb-fourd
+# fourd-duckdb
 
 A [DuckDB](https://duckdb.org) extension that attaches [4D](https://www.4d.com) databases, through the SQL server
 built into 4D. DuckDB then queries 4D's tables like its own, joins them with anything else it reads, and exports them;
@@ -184,8 +184,8 @@ Trouble with the connection is an `IO Error`. A connection that broke is replace
 ## Developing
 
 ```sh
-git clone --recurse-submodules https://github.com/miyako/duckdb-fourd
-cd duckdb-fourd
+git clone --recurse-submodules https://github.com/miyako/fourd-duckdb
+cd fourd-duckdb
 GEN=ninja make            # DuckDB with the extension: build/release/duckdb
 make test                 # all tests that need no 4D
 ```

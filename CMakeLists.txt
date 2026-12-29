@@ -54,7 +54,7 @@ install(
   ARCHIVE DESTINATION "${INSTALL_LIB_DIR}")
 
 # Unit tests of what needs no server: cmake -DFOURD_UNIT_TESTS=ON
-option(FOURD_UNIT_TESTS "Build the unit tests of duckdb-fourd" OFF)
+option(FOURD_UNIT_TESTS "Build the unit tests of fourd-duckdb" OFF)
 if(FOURD_UNIT_TESTS)
   add_executable(fourd_unit_tests test/unit/unit_tests.cpp)
   target_link_libraries(fourd_unit_tests ${EXTENSION_NAME} duckdb_static)

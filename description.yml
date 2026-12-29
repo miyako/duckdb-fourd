@@ -12,7 +12,7 @@ extension:
   excluded_platforms: "linux_amd64_musl;linux_arm64_musl;windows_arm64;windows_amd64_mingw;wasm_mvp;wasm_eh;wasm_threads"
 
 repo:
-  github: miyako/duckdb-fourd
+  github: miyako/fourd-duckdb
   ref: 2777cc7c78ab6bb31c9cae60dfe3c478ebc097c8
 
 docs:
@@ -36,4 +36,4 @@ docs:
     UUIDs, pictures and objects (as JSON) have matching types. Secrets of type `fourd` hold the login. Unless `sslmode`
     says otherwise, the password and data travel unencrypted; only `verify_full` proves the server's identity.
 
-    The [README](https://github.com/miyako/duckdb-fourd#readme) lists all options and what to know about consistency.
+    The [README](https://github.com/miyako/fourd-duckdb#readme) lists all options and what to know about consistency.

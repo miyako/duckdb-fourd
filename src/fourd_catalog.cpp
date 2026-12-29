@@ -1,5 +1,5 @@
 //===----------------------------------------------------------------------===//
-// duckdb-fourd: the catalogue of an attached 4D database
+// fourd-duckdb: the catalogue of an attached 4D database
 //
 // Copyright (c) 2026 Keisuke Miyako
 // SPDX-License-Identifier: MIT
@@ -108,7 +108,7 @@ void FourdSchemaEntry::Scan(ClientContext &context, CatalogType type,
 }
 
 void FourdSchemaEntry::Scan(CatalogType, const std::function<void(CatalogEntry &)> &) {
-	throw InternalException("duckdb-fourd: the catalogue cannot be read without a connection");
+	throw InternalException("fourd-duckdb: the catalogue cannot be read without a connection");
 }
 
 optional_ptr<CatalogEntry> FourdSchemaEntry::LookupEntry(CatalogTransaction transaction,
@@ -131,7 +131,7 @@ FourdCatalog::~FourdCatalog() {
 }
 
 void FourdCatalog::ThrowReadOnly(const string &action) {
-	throw BinderException("%s is not possible: duckdb-fourd reads 4D databases and never writes to them", action);
+	throw BinderException("%s is not possible: fourd-duckdb reads 4D databases and never writes to them", action);
 }
 
 void FourdCatalog::Initialize(bool) {
