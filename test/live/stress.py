@@ -15,6 +15,7 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import cli  # noqa: E402
+import export  # noqa: E402
 
 QUERIES = [
     'SELECT sum(octet_length(data)), count(body) FROM erp."Values";',
@@ -100,6 +101,25 @@ def main():
     report(shell.connections(options.port) <= 4, "%d connections" % shell.connections(options.port))
 
     shell.process.communicate()
+
+    # fourd_query opens its result when it is prepared: 100 rows, the others when it is executed
+    server = export.Server(options.port)
+    for change, undo, expected in (
+        ("UPDATE [Orders] SET [total] = 777777 WHERE [order_id] = 195",
+         "UPDATE [Orders] SET [total] = 243.75 WHERE [order_id] = 195", "200|777777.0"),
+        ("DELETE FROM [Orders] WHERE [order_id] = 195",
+         "INSERT INTO [Orders] ([order_id], [customer_id], [order date], [total]) VALUES (195, 1, '2024-07-14', 243.75)",
+         "probably because it was deleted while the query was running"),
+    ):
+        shell = Shell(options, 1)
+        shell.ask("PREPARE p AS SELECT count(*), max(\"TOTAL\") FROM "
+                  "fourd_query('erp', 'SELECT order_id, total FROM Orders');")
+        server.change(change)
+        output = shell.ask("EXECUTE p;")
+        after = shell.ask("SELECT count(*) > 198 FROM erp.Orders;")
+        server.change(undo)
+        shell.process.communicate()
+        report(expected in output and after == "true", "%s while a result is open: %s" % (change.split()[0], output))
     sys.exit(0 if good else 1)
 
 

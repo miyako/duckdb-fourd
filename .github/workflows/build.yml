@@ -24,6 +24,7 @@ jobs:
       extension_name: fourd
       duckdb_version: v2.0.1
       ci_tools_version: e97b2bf7210a29f58546bbdce4e8ac169316377c
+      opt_in_archs: osx_amd64
       exclude_archs: linux_amd64_musl;linux_arm64_musl;windows_arm64;windows_amd64_mingw;wasm_mvp;wasm_eh;wasm_threads
 
   # The finished files, in the DuckDB that people have. Intel Macs are tested here only.

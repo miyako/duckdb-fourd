@@ -307,9 +307,9 @@ static void TestInterrupt(const string &port) {
 	};
 	ask("ATTACH 'host=127.0.0.1 user=Designer port=" + port + "' AS erp (TYPE fourd, READ_ONLY)");
 	ask("SET fourd_page_size=1");
-	const string slow = "SELECT sum(a.id + b.id) FROM erp.Numbers a JOIN erp.Numbers b ON a.id = b.id";
+	const string slow = "SELECT count(a.id + b.id) FROM erp.Numbers a JOIN erp.Numbers b ON a.id = b.id";
 	auto start = Clock::now();
-	EQUAL(ask(slow), "25035012");
+	EQUAL(ask(slow), "5003");
 	auto full = milliseconds(start);
 	idx_t stopped = 0;
 	for (idx_t i = 0; i < 20; i++) {

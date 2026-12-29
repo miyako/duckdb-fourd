@@ -77,6 +77,12 @@ class Server:
             return hashlib.md5(read(struct.unpack("<i", read(4))[0])).hexdigest()
         raise RuntimeError(kind)
 
+    def change(self, sql):
+        """INSERT, UPDATE or DELETE; the number of records"""
+        self.ask("002 EXECUTE-STATEMENT\r\nSTATEMENT-BASE64:%s\r\nOutput-Mode:release\r\n\r\n"
+                 % base64.b64encode(sql.encode()).decode())
+        return struct.unpack("<q", self.stream.read(8))[0]
+
     def rows(self, sql):
         headers = self.ask("002 EXECUTE-STATEMENT\r\nSTATEMENT-BASE64:%s\r\nOutput-Mode:release\r\n"
                            "FIRST-PAGE-SIZE:1000000\r\n\r\n" % base64.b64encode(sql.encode()).decode())

@@ -48,14 +48,21 @@ def run(program, name, mode, address):
     else:
         recording = os.path.join(HERE, "recordings", name + ".txt")
         command = [sys.executable, os.path.join(HERE, "server.py")]
-        command += ["record", recording, *address.rsplit(":", 1)] if mode == "record" else ["replay", recording]
+        command += ["record", recording, *address.rsplit(":", 1)] if mode == "record" else [mode, recording]
         server = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         port = server.stdout.readline().decode().strip()
     environment["FOURD_TEST_PORT"] = port
     folder = tempfile.TemporaryDirectory()
-    environment["TEST_DIR"] = folder.name
+    test_file = "test/sql/%s.test" % name
+    if program[-1] == "--test-dir":
+        # the Python runner takes a folder, and does not know {FOURD_TEST_PORT}
+        with open(os.path.join(ROOT, test_file), encoding="utf-8") as file:
+            text = file.read().replace("{FOURD_TEST_PORT}", port)
+        with open(os.path.join(folder.name, name + ".test"), "w", encoding="utf-8", newline="\n") as file:
+            file.write(text)
+        test_file = folder.name
     test = subprocess.run(
-        [*program, "test/sql/%s.test" % name], cwd=ROOT, env=environment, capture_output=True, timeout=300
+        [*program, test_file], cwd=ROOT, env=environment, capture_output=True, timeout=300
     )
     folder.cleanup()
     output = test.stdout.decode(errors="replace") + test.stderr.decode(errors="replace")
@@ -83,10 +90,11 @@ def main():
     names = options.names or sorted(
         os.path.splitext(os.path.basename(path))[0] for path in glob.glob(os.path.join(HERE, "sql", "*.test"))
     )
-    mode = "record" if options.record else "live" if options.live else "replay"
+    # DuckDB's Python plans some queries twice, so what it sends is not what was recorded one to one
+    mode = "record" if options.record else "live" if options.live else "answer" if options.extension else "replay"
     if options.extension:
         program = [sys.executable, "-m", "duckdb_sqllogictest", "--external-extension",
-                   os.path.abspath(options.extension).replace("\\", "/"), "--file-path"]
+                   os.path.abspath(options.extension).replace("\\", "/"), "--test-dir"]
     else:
         program = [os.path.abspath(options.unittest) if options.unittest else find_unittest()]
     results = [run(program, name, mode, options.address) for name in names]

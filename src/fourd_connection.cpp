@@ -818,8 +818,9 @@ idx_t FourdResult::Fetch(ClientContext &context, idx_t max_rows) {
 			if (StringUtil::StartsWith(message, "unexpected row status") ||
 			    StringUtil::StartsWith(message, "server reported an error for")) {
 				// 4D reads the records when it sends them, and stops at one that is gone
-				throw IOException("4D could not read a record of this result, probably because it was deleted while the "
-				                  "query was running. Run the query again");
+				throw IOException(
+				    "4D could not read a record of this result, probably because it was deleted while the "
+				    "query was running. Run the query again");
 			}
 			throw IOException("The connection to 4D at %s was lost: %s", pool->Options().Display(), message);
 		}

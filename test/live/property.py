@@ -4,7 +4,7 @@
   test/live/property.py [--count N] [--seed N] [--port 19836] [--duckdb PATH] [--extension PATH]
 
 Every filter runs with pushdown on, and in DuckDB alone on a copy that was read without filters. One in 50 also
-runs on 4D with fourd_pushdown off. Start test/fixture/serve.sh first.
+runs on 4D with fourd_pushdown off, and one in 5 with a LIMIT and OFFSET. Start test/fixture/serve.sh first.
 
 Copyright (c) 2026 Keisuke Miyako
 SPDX-License-Identifier: MIT
@@ -104,6 +104,11 @@ def main():
             script.append(query % (number, text, text, text))
         script.append("SET fourd_pushdown=true;")
         script.append(query % (number, text, text, text))
+        if number % 5 == 0:
+            rows, offset = rng.choice([0, 1, 7, 2048, 5000]), rng.choice([0, 0, 1, 700, 6000])
+            script.append("SELECT %d, count(*), true, count(*) = greatest(0, least(%d, (SELECT count(*) FROM copy WHERE %s)"
+                          " - %d)) FROM (SELECT * FROM erp.Numbers WHERE %s LIMIT %d OFFSET %d);" % (
+                              number, rows, text, offset, text, rows, offset))
         script.append("SET fourd_pushdown=false;")
     run = subprocess.run(cli.command(options), input="\n".join(script).encode(), capture_output=True)
     errors = run.stderr.decode(errors="replace").strip()
@@ -118,7 +123,7 @@ def main():
         print(errors[:4000])
         if lines:
             print("after filter", filters[int(lines[-1][0])][:2000])
-    complete = len(lines) == options.count + (options.count + 49) // 50
+    complete = len(lines) == options.count + (options.count + 49) // 50 + (options.count + 4) // 5
     sys.exit(0 if run.returncode == 0 and not wrong and not errors and complete else 1)
 
 

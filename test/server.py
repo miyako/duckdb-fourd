@@ -4,6 +4,7 @@
   server.py record FILE HOST PORT      forwards to a real server and writes the conversation down
   server.py replay FILE                plays the server's part from the file
   server.py replay-tls FILE CERT KEY   the same, inside TLS
+  server.py answer FILE                gives each request its recorded answer, in any order and as often as it comes
   server.py silent                     accepts connections and never answers
 
 A recording is text: C (client) and S (server) lines with C-style escapes, "--" between connections, "X" where
@@ -119,6 +120,34 @@ def replay(listener, name, tls):
         used += 1
 
 
+def answer(listener, name):
+    answers = {}
+    for steps in read_recording(name):
+        for (kind, request), (_, reply) in zip(steps[::2], steps[1::2]):
+            # without the number of the command
+            answers[request[4:]] = reply[4:]
+
+    def serve(client):
+        seen = b""
+        while True:
+            more = client.recv(65536)
+            if not more:
+                return
+            seen += more
+            while b"\r\n\r\n" in seen:
+                request, _, seen = seen.partition(b"\r\n\r\n")
+                reply = answers.get(request[4:] + b"\r\n\r\n")
+                if reply is None and not request[4:].startswith((b"CLOSE-STATEMENT", b"LOGOUT")):
+                    complain("this was not recorded\n  " + escape(request))
+                    client.close()
+                    return
+                client.sendall(request[:4] + (reply or b"OK\r\n\r\n"))
+
+    while True:
+        client, _ = listener.accept()
+        threading.Thread(target=serve, args=(client,), daemon=True).start()
+
+
 def record(listener, logs, host, port):
     def pump(source, target, kind, log):
         try:
@@ -162,6 +191,8 @@ def main():
     logs = []
     if mode == "record":
         run = lambda: record(listener, logs, args[1], int(args[2]))
+    elif mode == "answer":
+        run = lambda: answer(listener, args[0])
     elif mode == "silent":
         run = lambda: silent(listener)
     else:
