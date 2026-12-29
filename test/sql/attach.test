@@ -1,0 +1,205 @@
+# name: test/sql/attach.test
+# description: ATTACH, the catalogue, fourd_scan and what is refused
+# group: [fourd]
+
+require fourd
+
+require-env FOURD_TEST_PORT
+
+# one connection and one thread, so that a recording can be played back
+statement ok
+SET threads=1
+
+statement ok
+SET fourd_connection_limit=1
+
+statement ok
+ATTACH 'host=127.0.0.1 port={FOURD_TEST_PORT} user=Designer' AS erp (TYPE fourd)
+
+query III
+SELECT readonly, type, path LIKE '127.0.0.1:%' FROM duckdb_databases() WHERE database_name = 'erp'
+----
+true	fourd	true
+
+query I
+SELECT table_name FROM duckdb_tables() WHERE database_name = 'erp' ORDER BY ALL
+----
+Customers
+Nothing
+Numbers
+Orders
+PARIS
+Types
+Values
+odd name
+
+# names in any case
+query II
+SELECT NAME, City FROM ERP.main.CUSTOMERS ORDER BY customer_id LIMIT 2
+----
+Ada	Paris
+Björn	Oslo
+
+query III
+SELECT * FROM erp."odd name"
+----
+2024-05-06	7	seven
+
+query II
+FROM erp.Nothing
+----
+
+query II
+FROM erp.paris ORDER BY 1
+----
+1	Ada
+3	Chloé
+
+# the example of the README
+query III
+SELECT city, sum(total), rank() OVER (ORDER BY sum(total) DESC)
+FROM erp.Orders JOIN erp.Customers USING (customer_id)
+GROUP BY city ORDER BY ALL
+----
+Oslo	10000.0	2
+Paris	10050.0	1
+Tokyo	5075.0	3
+
+query I
+SELECT count(*) FROM erp.Numbers
+----
+5003
+
+query I
+SELECT count(*) FROM erp.Nothing
+----
+0
+
+query II
+SELECT count(*), sum(id) FROM fourd_scan('host=127.0.0.1 port={FOURD_TEST_PORT} user=Designer', 'numbers') WHERE id <= 100
+----
+100	5050
+
+# the types are those of the first run, the rows are new
+statement ok
+PREPARE again AS SELECT count(*) FROM fourd_query('erp', 'SELECT customer_id FROM Customers')
+
+query I
+EXECUTE again
+----
+5
+
+query I
+EXECUTE again
+----
+5
+
+query I
+CALL fourd_clear_cache()
+----
+
+query I
+SELECT count(*) FROM erp.Customers
+----
+5
+
+statement error
+SELECT * FROM erp.missing
+----
+does not exist
+
+statement error
+SELECT rowid FROM erp.Customers
+----
+rowid
+
+statement error
+FROM fourd_scan('host=127.0.0.1 port={FOURD_TEST_PORT} user=Designer', 'missing')
+----
+There is no table or view "missing"
+
+statement error
+FROM fourd_query('erp', 'SELECT nothing FROM Customers')
+----
+4D error 1102, SQLSTATE 42S22
+
+statement error
+FROM fourd_query('erp', 'SELECT * FROM missing')
+----
+4D error 1101, SQLSTATE 42S02
+
+statement error
+FROM fourd_query('erp', 'SELECT FROM')
+----
+4D error 1301, SQLSTATE 42000
+
+statement error
+FROM fourd_query('erp', 'DELETE FROM Customers')
+----
+only accepts a SELECT
+
+statement error
+FROM fourd_query('memory', 'SELECT 1 FROM Customers')
+----
+is not a 4D database
+
+statement error
+FROM fourd_query('nobody', 'SELECT 1 FROM Customers')
+----
+No attached database
+
+# nothing is ever written
+statement error
+INSERT INTO erp.Nothing VALUES (1, 'a')
+----
+<REGEX>:.*(read-only|never writes).*
+
+statement error
+UPDATE erp.Customers SET city = 'Rome'
+----
+<REGEX>:.*(read-only|never writes).*
+
+statement error
+DELETE FROM erp.Customers
+----
+<REGEX>:.*(read-only|never writes).*
+
+statement error
+CREATE TABLE erp.new_table (a INTEGER)
+----
+<REGEX>:.*(read-only|never writes).*
+
+statement error
+DROP TABLE erp.Customers
+----
+<REGEX>:.*(read-only|never writes).*
+
+statement error
+CREATE VIEW erp.v AS SELECT 1
+----
+<REGEX>:.*(read-only|never writes).*
+
+# after an error in a transaction, and in one that is read again
+statement ok
+BEGIN
+
+query I
+SELECT count(*) FROM erp.Orders
+----
+200
+
+statement ok
+ROLLBACK
+
+statement ok
+DETACH erp
+
+statement error
+ATTACH 'host=127.0.0.1 port={FOURD_TEST_PORT} user=Designer' AS erp (TYPE fourd, READ_WRITE)
+----
+can only be attached READ_ONLY
+
+statement error
+ATTACH 'host=127.0.0.1 port={FOURD_TEST_PORT} user=Designer' AS erp (TYPE fourd, user 'x')
+----
+Unknown option "user"

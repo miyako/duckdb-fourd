@@ -1,0 +1,111 @@
+# name: test/sql/pushdown.test
+# description: what is sent to 4D
+# group: [fourd]
+
+require fourd
+
+require-env FOURD_TEST_PORT
+
+# one connection and one thread, so that a recording can be played back
+statement ok
+SET threads=1
+
+statement ok
+SET fourd_connection_limit=1
+
+statement ok
+ATTACH 'host=127.0.0.1 port={FOURD_TEST_PORT} user=Designer' AS erp (TYPE fourd, READ_ONLY)
+
+# columns
+query II
+EXPLAIN SELECT name FROM erp.Customers
+----
+physical_plan	<REGEX>:.*SELECT \[name\] FROM.*
+
+# a filter that 4D answers exactly is not repeated
+query II
+EXPLAIN SELECT id FROM erp.Numbers WHERE i = 3
+----
+physical_plan	<!REGEX>:.*Filter.*
+
+query II
+EXPLAIN SELECT id FROM erp.Numbers WHERE i = 3
+----
+physical_plan	<REGEX>:.*WHERE.*
+
+# reals and text are filtered again
+query II
+EXPLAIN SELECT id FROM erp.Numbers WHERE r = 0.1
+----
+physical_plan	<REGEX>:.*Filter.*WHERE.*
+
+query II
+EXPLAIN SELECT id FROM erp.Numbers WHERE c = 'abc'
+----
+physical_plan	<REGEX>:.*Filter.*WHERE.*
+
+query II
+EXPLAIN SELECT id FROM erp.Numbers WHERE c = 'a@c'
+----
+physical_plan	<!REGEX>:.*WHERE.*
+
+query II
+EXPLAIN SELECT id FROM erp.Numbers WHERE c <> 'abc'
+----
+physical_plan	<!REGEX>:.*WHERE.*
+
+query II
+EXPLAIN SELECT id FROM erp.Numbers LIMIT 5 OFFSET 2
+----
+physical_plan	<REGEX>:.*LIMIT 7.*
+
+# not below a filter that stays, or a sort
+query II
+EXPLAIN SELECT id FROM erp.Numbers WHERE c <> 'abc' LIMIT 5
+----
+physical_plan	<!REGEX>:.*LIMIT 5.*
+
+query II
+EXPLAIN SELECT id FROM erp.Numbers ORDER BY id LIMIT 5
+----
+physical_plan	<!REGEX>:.*LIMIT 5.*
+
+query I
+SELECT count(*) FROM (SELECT id FROM erp.Numbers LIMIT 5 OFFSET 2)
+----
+5
+
+query I
+SELECT count(*) FROM (SELECT customer_id FROM erp.Customers LIMIT 5 OFFSET 3)
+----
+2
+
+query I
+SELECT count(*) FROM (SELECT id FROM erp.Numbers LIMIT 5 OFFSET 20000)
+----
+0
+
+query II
+SELECT count(*), min(c) FROM erp.Numbers WHERE c = 'abc' AND id <= 100
+----
+8	abc
+
+query I
+SELECT count(*) FROM erp.Numbers WHERE r IS NULL
+----
+705
+
+query I
+SELECT id FROM erp.Numbers WHERE r = 'infinity' OR r = '-infinity' ORDER BY id
+----
+5001
+5002
+
+# off
+statement ok
+SET fourd_pushdown=false
+
+query II
+EXPLAIN SELECT id FROM erp.Numbers WHERE i = 3 LIMIT 5
+----
+physical_plan	<!REGEX>:.*WHERE.*

@@ -25,7 +25,7 @@ First users: an analyst who gets a nightly Parquet export; a 4D developer who mo
 
 In 0.1: **read only**. `ATTACH`, catalogue, table scans with projection, filter and limit pushdown, a raw query function, secrets.
 
-Not in 0.1: INSERT, UPDATE, DELETE and DDL on 4D (`BinderException` that says so), consistent snapshots over several tables, WebAssembly, use in the browser, DuckDB versions other than the current stable one.
+Not in 0.1: INSERT, UPDATE, DELETE and DDL on 4D (refused with an error: DuckDB itself refuses most of them on a read-only database, the extension the rest), consistent snapshots over several tables, WebAssembly, use in the browser, DuckDB versions other than the current stable one.
 
 ## 3. Architecture
 
@@ -36,7 +36,7 @@ fourd_extension.cpp     registration, settings, secret type
 fourd_storage.cpp       StorageExtension: attach, transaction manager
 fourd_catalog.cpp       catalogue, schema "main", table entries, cache
 fourd_scan.cpp          table function: bind, init, scan, pushdown, progress
-fourd_query.cpp         fourd_query(), fourd_execute() is NOT provided
+fourd_query.cpp         fourd_query(); fourd_execute() is NOT provided
 fourd_connection.cpp    pool of FOURD connections, options, errors
 fourd_types.cpp         mapping, page -> DataChunk
 fourd_filter.cpp        expression -> 4D SQL
@@ -59,13 +59,14 @@ DuckDB's internal C++ interfaces change with each version. Pin the version, keep
 | --- | --- |
 | Boolean | BOOLEAN |
 | Integer / Long / 64 bits | SMALLINT / INTEGER / BIGINT |
+| BYTE (SQL only) | TINYINT |
 | Real | DOUBLE |
 | Alpha, Text | VARCHAR |
-| UUID | VARCHAR in 0.1, unless the catalogue tells UUIDs apart; then UUID |
+| UUID | UUID; the catalogue tells them apart (DATA_TYPE 13). `fourd_query` has no catalogue and returns the 32 digits as VARCHAR |
 | Date | DATE; TIMESTAMP is not offered, and a time part is dropped with a documented note. An empty date is NULL |
 | Time | INTERVAL, as it may exceed 24 h |
 | BLOB, Picture | BLOB |
-| Object | JSON, by adding `CAST(col AS VARCHAR)` to the generated query; if the cast fails for a table, BLOB |
+| Object | JSON, by adding `CAST(col AS VARCHAR)` to the generated query; if the cast fails, BLOB. Tried once per database, not per table: it depends on the version of 4D, not on the data |
 
 Text goes from UTF-16LE to UTF-8 in the scan; unpaired surrogates become U+FFFD, because DuckDB requires valid UTF-8.
 
@@ -74,9 +75,12 @@ Text goes from UTF-16LE to UTF-8 in the scan; unpaired surrogates become U+FFFD,
 Wrong rows are worse than slow ones: a filter is sent to 4D only when both sides mean exactly the same, and DuckDB applies it again unless that is proven unnecessary.
 
 - Projection: always; `count(*)` alone reads the smallest column.
-- Filters: `=, <>, <, <=, >, >=, IS [NOT] NULL, IN` on numbers, booleans and dates, joined with AND and OR.
-- **Text comparisons**: 4D's `=` on text ignores case and accents by its collation, and `@` can act as a wildcard, while DuckDB compares bytes. Verify it. As 4D then returns more rows than DuckDB keeps, equality may be pushed and filtered again, but `<>` and ranges on text must not be. Values that contain `@` are not pushed.
-- `LIMIT` and `OFFSET` only when no filter stays behind in DuckDB. `ORDER BY … LIMIT` is not pushed, because collations differ.
+- Filters: `=, <>, <, <=, >, >=, IS [NOT] NULL, IN` on integers, booleans and dates, joined with AND and OR, are exact and are not repeated by DuckDB.
+- **Reals**: 4D compares them with a tolerance. `=`, `>=` and `<=` find at least what DuckDB finds; `<` and `>` can find less, so they are sent as `<=` and `>=`; `<>` is not sent. DuckDB always filters again.
+- **Dates** can have a time part, `IN` on dates finds nothing in 4D 21.2, and an empty date is not NULL there but sorts before 0001-01-01. Every filter on dates is therefore written as a range of whole days, and an empty date never matches, as it is NULL in DuckDB.
+- Times are not pushed: comparing with `'24:00:00'` is an error (1505). Text and BLOB `IS NULL` are left to DuckDB.
+- **Text comparisons**: 4D's `=` on text ignores case and accents by its collation, and `@` can act as a wildcard, while DuckDB compares bytes. In the fixture `=` turned out to be exact in case, accents and wildcards; that is probably a setting of the database, so nothing relies on it. As 4D can return more rows than DuckDB keeps, equality may be pushed and filtered again, but `<>` and ranges on text must not be. Values that contain `@` are not pushed.
+- `LIMIT` only when no filter stays behind in DuckDB. `OFFSET` is not pushed, because 4D answers an offset past the end with error 1001; `LIMIT n OFFSET m` is sent as `LIMIT n+m`. `ORDER BY … LIMIT` is not pushed, because collations differ.
 - Values are written as literals by one tested function, or bound as parameters. `EXPLAIN` shows the SQL that goes to 4D.
 
 Property test: for thousands of random filters the result with `fourd_pushdown` on equals that with it off.
@@ -87,7 +91,9 @@ An interrupted query stops between pages, and closes the socket if 4D does not a
 
 ## 7. Transactions
 
-DuckDB's transaction on an attached 4D maps to nothing on the 4D side in 0.1: each scan sees committed data at its own time. This is in the documentation in bold. Try whether a 4D transaction would give a stable view; if so, propose it for 0.2 with its cost in locks.
+DuckDB's transaction on an attached 4D maps to nothing on the 4D side in 0.1: each scan sees committed data at its own time. This is in the documentation in bold.
+
+Tried on 4D 21.2 (2026-12): **a 4D transaction does not give a stable view**, so there is nothing to propose for 0.2. After `START TRANSACTION`, a second session's UPDATE and DELETE were not held up by the records the first had read, and the first session's next SELECT showed them. Even one open result is not a snapshot: 4D picks the records when the statement runs and reads them when their page is fetched. A record changed meanwhile arrives with the new values; at one deleted meanwhile the reply ends with row status `0xFF` and error 1220. SQLlib_4D 2.0.0 does not know that status (it only expects `2`), so the connection has to be given up; the extension says what probably happened. A stable export needs a copy of the data file, or a time when nobody writes.
 
 ## 8. Tests
 
@@ -97,7 +103,18 @@ Building DuckDB is heavy: on the owner's machine use at most 4 parallel jobs, an
 
 ## 9. Distribution
 
-DuckDB loads only extensions signed by DuckDB, or by the community repository, unless it is started with `-unsigned`. The real way to users is therefore a pull request to `duckdb/community-extensions` with `description.yml`, after which `INSTALL fourd FROM community` works. That submission is the owner's decision; prepare the file and test it with DuckDB's CI tools. Until then the GitHub release carries the `.duckdb_extension` files for the five platforms, with a plain warning about what `-unsigned` means. The DuckDB signature is appended to the file, so test whether Apple's and Microsoft's signatures can coexist with it, and write down the result; where they cannot, the community repository is the only published channel.
+DuckDB loads only extensions signed by DuckDB, or by the community repository, unless it is started with `-unsigned`. The real way to users is therefore a pull request to `duckdb/community-extensions` with `description.yml`, after which `INSTALL fourd FROM community` works. That submission is the owner's decision; prepare the file and test it with DuckDB's CI tools. The DuckDB signature is appended to the file, so test whether Apple's and Microsoft's signatures can coexist with it, and write down the result; where they cannot, the community repository is the only published channel.
+
+### Signatures
+
+DuckDB reads 534 bytes at the very end of the file: a header, its metadata and its own signature. Tested with `scripts/signatures-macos.sh` and `scripts/signatures-windows.ps1` (workflow `signatures.yml`):
+
+| | macOS, `codesign --verify --strict` | Windows, `Get-AuthenticodeSignature` |
+| --- | --- | --- |
+| Signed, then DuckDB's footer appended | not valid ("main executable failed strict validation"); loads | being tested |
+| Footer first, then signed | `codesign` refuses the file; loads as it was | being tested |
+
+On macOS **no file can carry both**, and the community repository is the only channel for binaries. `release.yml` tags a version and publishes its notes, without files. Neither Apple secrets nor an entry in the Windows signing policy are needed.
 
 ## 10. Milestones
 
@@ -148,6 +165,9 @@ From PDO_4D (tested against 4D 21.2) and tabularis-4d. Confirm each point agains
 - Placeholders are `?`. A scanner that rewrites named ones has to skip strings, `[names]`, `--` and `/* */` comments.
 - One statement per request. No generated-key retrieval: there is no equivalent of last insert id.
 - `COUNT(*)` can be NULL instead of 0 when nothing matches.
+- An empty Text, BLOB, Picture or Object is stored as NULL, an empty Alpha is not. A Real that is not a number is stored as NULL.
+- Several statements in one request run, but only the last one's result comes back.
+- A row error after the first page, such as a division by zero in the select list, crashes the 4D 21.2 server (found by fourd-dotnet).
 - Transactions: `START TRANSACTION`, `COMMIT TRANSACTION`, `ROLLBACK TRANSACTION`. Isolation levels cannot be chosen. A server has one database; there is no `USE`.
 - Rolling back the first record a table ever had leaves the table unreadable (4D 21.2; a server error, 1220).
 - A `UNIQUE` column in a table without a primary key rejects every insert with 1248; `PRIMARY KEY` works.
@@ -177,7 +197,7 @@ From PDO_4D (tested against 4D 21.2) and tabularis-4d. Confirm each point agains
 **Catalogue**
 
 - `_USER_TABLES(TABLE_NAME, TEMPORARY, …)`, `_USER_VIEWS(VIEW_NAME, …)`
-- `_USER_COLUMNS(TABLE_NAME, COLUMN_NAME, DATA_TYPE, DATA_LENGTH, NULLABLE, AUTOINCREMENT, AUTOGENERATE, COLUMN_ID)`; DATA_TYPE is 1 BOOLEAN, 3 SMALLINT, 4 INT, 5 INT64, 6 REAL, 7 FLOAT, 8 DATE, 9 TIME, 10 VARCHAR, 12 PICTURE, 14 TEXT, 18 BLOB, 21 OBJECT
+- `_USER_COLUMNS(TABLE_NAME, COLUMN_NAME, DATA_TYPE, DATA_LENGTH, NULLABLE, AUTOINCREMENT, AUTOGENERATE, COLUMN_ID)`; DATA_TYPE is 1 BOOLEAN, 2 BYTE, 3 SMALLINT, 4 INT, 5 INT64, 6 REAL, 7 FLOAT, 8 DATE, 9 TIME, 10 VARCHAR, 12 PICTURE, 13 UUID, 14 TEXT, 18 BLOB, 21 OBJECT
 - `_USER_CONSTRAINTS(CONSTRAINT_ID, CONSTRAINT_NAME, CONSTRAINT_TYPE, TABLE_NAME, RELATED_TABLE_NAME, DELETE_RULE)`; type P primary, R foreign
 - `_USER_CONS_COLUMNS(CONSTRAINT_ID, TABLE_NAME, COLUMN_NAME, COLUMN_POSITION, RELATED_COLUMN_NAME)`
 - `_USER_INDEXES(INDEX_ID, INDEX_NAME, TABLE_NAME, UNIQUENESS)`, `_USER_IND_COLUMNS(INDEX_ID, TABLE_NAME, COLUMN_NAME, COLUMN_POSITION)`
@@ -212,7 +232,7 @@ From PDO_4D (tested against 4D 21.2) and tabularis-4d. Confirm each point agains
 - README: what it is in two sentences, a complete example, install, settings, types, what differs in 4D's SQL, errors, limits, developing. Plain words, no claims that a test does not back.
 - GitHub Actions pinned by commit SHA, `permissions: contents: read` by default, checkouts without persisted credentials. Pull requests run the replay suite on macOS arm64 and x86_64, Windows x64, Linux x86_64 and arm64.
 - macOS arm64 runners are scarce: one job per architecture that builds everything in turn, and older runs of a pull request are cancelled.
-- macOS deployment target 13.0; Linux binaries built against glibc 2.28 where the toolchain allows (manylinux_2_28), otherwise the floor is stated.
-- **Signing.** Published binaries are signed: macOS with Developer ID, hardened runtime and notarisation; Windows through `miyako/4d-windows-signing`. This needs Apple secrets in the new repository (the same six names as in PDO_4D) and an entry in the signing policy, both of which only the owner can grant. The release workflow is manual, checks for them, and fails before it publishes anything unsigned.
+- macOS deployment target 13.0 (DuckDB's own build sets 11.0); Linux binaries built against glibc 2.28 where the toolchain allows (manylinux_2_28), otherwise the floor is stated.
+- **Signing.** (Does not apply here, see section 9: this project publishes no binaries itself.) Published binaries are signed: macOS with Developer ID, hardened runtime and notarisation; Windows through `miyako/4d-windows-signing`. This needs Apple secrets in the new repository (the same six names as in PDO_4D) and an entry in the signing policy, both of which only the owner can grant. The release workflow is manual, checks for them, and fails before it publishes anything unsigned.
 - The version lives in one place. 0.x until the owner calls it 1.0.0.
 - Registries (PyPI, NuGet, npm, Maven Central, the DuckDB community repository) need the owner's accounts. The workflow is prepared; publishing there is the owner's step.

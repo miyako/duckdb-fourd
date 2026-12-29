@@ -1,0 +1,40 @@
+# name: test/sql/paging.test
+# description: results of many pages, several open results on one connection
+# group: [fourd]
+
+require fourd
+
+require-env FOURD_TEST_PORT
+
+# one connection and one thread, so that a recording can be played back
+statement ok
+SET threads=1
+
+statement ok
+SET fourd_connection_limit=1
+
+statement ok
+ATTACH 'host=127.0.0.1 port={FOURD_TEST_PORT} user=Designer' AS erp (TYPE fourd, READ_ONLY)
+
+statement ok
+SET fourd_page_size=1000
+
+query III
+SELECT count(*), sum(id), count(DISTINCT id) FROM erp.Numbers
+----
+5003	12517506	5003
+
+query II
+SELECT count(*), sum(a.id) FROM erp.Numbers a JOIN erp.Numbers b ON a.id = b.id
+----
+5003	12517506
+
+statement error
+SET fourd_page_size=0
+----
+at least 1
+
+statement error
+SET fourd_connection_limit=0
+----
+at least 1

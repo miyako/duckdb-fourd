@@ -1,0 +1,63 @@
+# Tags a version and publishes its notes. The release has no binaries, and this workflow refuses to add any: neither
+# Apple's nor Microsoft's signature survives together with the footer that DuckDB needs at the end of an extension
+# (see "Signatures" in SPEC.md, section 9, and signatures.yml, which tests it). The community repository builds, signs
+# and distributes the binaries, from the commit that is tagged here.
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version to release, as in extension_config.cmake
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Only from main, only the version in the source, only once, only after a green build
+        env:
+          VERSION: ${{ inputs.version }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ $VERSION =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          test "$GITHUB_REF" = refs/heads/main
+          grep -qE "^ *EXTENSION_VERSION ${VERSION//./\\.}$" extension_config.cmake
+          grep -qE "^  version: ${VERSION//./\\.}$" description.yml
+          grep -qxF "## $VERSION" CHANGELOG.md
+          if gh release view "v$VERSION" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "v$VERSION is already released" >&2
+            exit 1
+          fi
+          green=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/build.yml/runs?head_sha=$GITHUB_SHA&status=success" \
+            --jq .total_count)
+          if [ "$green" = 0 ]; then
+            echo "Build has not succeeded for $GITHUB_SHA; run it first" >&2
+            exit 1
+          fi
+      - name: Publish the notes, without files
+        env:
+          VERSION: ${{ inputs.version }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          awk -v heading="## $VERSION" '$0 == heading {on = 1; next} /^## / {on = 0} on' CHANGELOG.md >notes.md
+          test -s notes.md
+          gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "duckdb-fourd $VERSION" --notes-file notes.md
+          test "$(gh release view "v$VERSION" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets | length')" = 0

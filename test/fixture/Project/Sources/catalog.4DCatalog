@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE base SYSTEM "http://www.4d.com/dtd/2007/base.dtd" >
+<base name="Fixture" uuid="C1D40000000000000000000000000001" collation_locale="en">
+	<schema name="DEFAULT_SCHEMA"/>
+	<table name="Types" uuid="C1D41000000000000000000000000001" id="1">
+		<field name="ID" uuid="C1D41000000000000000000000000101" type="4" unique="true" autosequence="true" not_null="true" id="1"/>
+		<field name="flag" uuid="C1D41000000000000000000000000102" type="1" id="2"/>
+		<field name="small" uuid="C1D41000000000000000000000000103" type="3" id="3"/>
+		<field name="big" uuid="C1D41000000000000000000000000104" type="5" id="4"/>
+		<field name="amount" uuid="C1D41000000000000000000000000105" type="6" id="5"/>
+		<field name="precise" uuid="C1D41000000000000000000000000106" type="7" id="6"/>
+		<field name="day" uuid="C1D41000000000000000000000000107" type="8" id="7"/>
+		<field name="clock" uuid="C1D41000000000000000000000000108" type="9" id="8"/>
+		<field name="label" uuid="C1D41000000000000000000000000109" type="10" limiting_length="255" id="9"/>
+		<field name="body" uuid="C1D4100000000000000000000000010A" type="14" id="10"/>
+		<field name="data" uuid="C1D4100000000000000000000000010B" type="18" id="11"/>
+		<field name="photo" uuid="C1D4100000000000000000000000010C" type="12" id="12"/>
+		<field name="extra" uuid="C1D4100000000000000000000000010D" type="21" id="13"/>
+		<primary_key field_name="ID" field_uuid="C1D41000000000000000000000000101"/>
+	</table>
+	<table name="Customers" uuid="C1D42000000000000000000000000001" id="2">
+		<field name="customer_id" uuid="C1D42000000000000000000000000101" type="4" unique="true" not_null="true" id="1"/>
+		<field name="name" uuid="C1D42000000000000000000000000102" type="10" limiting_length="80" id="2"/>
+		<field name="city" uuid="C1D42000000000000000000000000103" type="10" limiting_length="80" id="3"/>
+		<primary_key field_name="customer_id" field_uuid="C1D42000000000000000000000000101"/>
+	</table>
+	<table name="Orders" uuid="C1D43000000000000000000000000001" id="3">
+		<field name="order_id" uuid="C1D43000000000000000000000000101" type="4" unique="true" not_null="true" id="1"/>
+		<field name="customer_id" uuid="C1D43000000000000000000000000102" type="4" id="2"/>
+		<field name="order date" uuid="C1D43000000000000000000000000103" type="8" id="3"/>
+		<field name="total" uuid="C1D43000000000000000000000000104" type="6" id="4"/>
+		<primary_key field_name="order_id" field_uuid="C1D43000000000000000000000000101"/>
+	</table>
+	<table name="Numbers" uuid="C1D44000000000000000000000000001" id="4">
+		<field name="id" uuid="C1D44000000000000000000000000101" type="4" unique="true" not_null="true" id="1"/>
+		<field name="i" uuid="C1D44000000000000000000000000102" type="4" id="2"/>
+		<field name="s" uuid="C1D44000000000000000000000000103" type="3" id="3"/>
+		<field name="h" uuid="C1D44000000000000000000000000104" type="5" id="4"/>
+		<field name="r" uuid="C1D44000000000000000000000000105" type="6" id="5"/>
+		<field name="b" uuid="C1D44000000000000000000000000106" type="1" id="6"/>
+		<field name="d" uuid="C1D44000000000000000000000000107" type="8" id="7"/>
+		<field name="c" uuid="C1D44000000000000000000000000108" type="10" limiting_length="40" id="8"/>
+		<field name="t" uuid="C1D44000000000000000000000000109" type="9" id="9"/>
+		<primary_key field_name="id" field_uuid="C1D44000000000000000000000000101"/>
+	</table>
+	<table name="Values" uuid="C1D45000000000000000000000000001" id="5">
+		<field name="id" uuid="C1D45000000000000000000000000101" type="4" unique="true" not_null="true" id="1"/>
+		<field name="uid" uuid="C1D45000000000000000000000000102" type="10" limiting_length="255" store_as_UUID="true" id="2"/>
+		<field name="flag" uuid="C1D45000000000000000000000000103" type="1" id="3"/>
+		<field name="small" uuid="C1D45000000000000000000000000104" type="3" id="4"/>
+		<field name="long" uuid="C1D45000000000000000000000000105" type="4" id="5"/>
+		<field name="big" uuid="C1D45000000000000000000000000106" type="5" id="6"/>
+		<field name="amount" uuid="C1D45000000000000000000000000107" type="6" id="7"/>
+		<field name="day" uuid="C1D45000000000000000000000000108" type="8" id="8"/>
+		<field name="clock" uuid="C1D45000000000000000000000000109" type="9" id="9"/>
+		<field name="label" uuid="C1D4500000000000000000000000010A" type="10" limiting_length="255" id="10"/>
+		<field name="body" uuid="C1D4500000000000000000000000010B" type="14" id="11"/>
+		<field name="data" uuid="C1D4500000000000000000000000010C" type="18" id="12"/>
+		<field name="photo" uuid="C1D4500000000000000000000000010D" type="12" id="13"/>
+		<field name="extra" uuid="C1D4500000000000000000000000010E" type="21" id="14"/>
+		<primary_key field_name="id" field_uuid="C1D45000000000000000000000000101"/>
+	</table>
+	<index kind="regular" unique_keys="true" uuid="C1D42000000000000000000000000001" type="7">
+		<field_ref uuid="C1D41000000000000000000000000101" name="ID">
+			<table_ref uuid="C1D41000000000000000000000000001" name="Types"/>
+		</field_ref>
+	</index>
+	<index kind="regular" unique_keys="true" uuid="C1D4F200000000000000000000000001" type="7">
+		<field_ref uuid="C1D42000000000000000000000000101" name="customer_id">
+			<table_ref uuid="C1D42000000000000000000000000001" name="Customers"/>
+		</field_ref>
+	</index>
+	<index kind="regular" unique_keys="true" uuid="C1D4F300000000000000000000000001" type="7">
+		<field_ref uuid="C1D43000000000000000000000000101" name="order_id">
+			<table_ref uuid="C1D43000000000000000000000000001" name="Orders"/>
+		</field_ref>
+	</index>
+	<index kind="regular" unique_keys="true" uuid="C1D4F400000000000000000000000001" type="7">
+		<field_ref uuid="C1D44000000000000000000000000101" name="id">
+			<table_ref uuid="C1D44000000000000000000000000001" name="Numbers"/>
+		</field_ref>
+	</index>
+	<index kind="regular" unique_keys="true" uuid="C1D4F500000000000000000000000001" type="7">
+		<field_ref uuid="C1D45000000000000000000000000101" name="id">
+			<table_ref uuid="C1D45000000000000000000000000001" name="Values"/>
+		</field_ref>
+	</index>
+	<base_extra>
+		<journal_file journal_file_enabled="false"/>
+	</base_extra>
+</base>
