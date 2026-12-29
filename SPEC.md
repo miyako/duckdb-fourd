@@ -97,7 +97,7 @@ Tried on 4D 21.2 (2026-12): **a 4D transaction does not give a stable view**, so
 
 ## 8. Tests
 
-DuckDB's `sqllogictest` files, with the replay server started by a small helper. As replay is exact, scans in replay tests run with one thread. C++ unit tests for filters and types. The live run includes the property test of section 6 and an export of every type to Parquet and back.
+DuckDB's `sqllogictest` files, with the replay server started by a small helper. The test runner lets doubles differ by 1 %, so they are compared as text. As replay is exact, scans in replay tests run with one thread. C++ unit tests for filters and types. The live run includes the property test of section 6 and an export of every type to Parquet and back.
 
 Building DuckDB is heavy: on the owner's machine use at most 4 parallel jobs, and ccache.
 
@@ -111,10 +111,11 @@ DuckDB reads 534 bytes at the very end of the file: a header, its metadata and i
 
 | | macOS, `codesign --verify --strict` | Windows, `Get-AuthenticodeSignature` |
 | --- | --- | --- |
-| Signed, then DuckDB's footer appended | not valid ("main executable failed strict validation"); loads | being tested |
-| Footer first, then signed | `codesign` refuses the file; loads as it was | being tested |
+| Signed, no footer | valid; DuckDB does not load it | `Valid`; DuckDB does not load it |
+| Signed, then DuckDB's footer appended | not valid ("main executable failed strict validation"); loads | `NotSigned`; loads |
+| Footer first, then signed | `codesign` refuses the file | `Valid`; DuckDB does not load it, as the footer is no longer at the end |
 
-On macOS **no file can carry both**, and the community repository is the only channel for binaries. `release.yml` tags a version and publishes its notes, without files. Neither Apple secrets nor an entry in the Windows signing policy are needed.
+So **no file can carry both**, and the community repository is the only channel for binaries. `release.yml` tags a version and publishes its notes, without files. Neither Apple secrets nor an entry in the Windows signing policy are needed.
 
 ## 10. Milestones
 
@@ -230,7 +231,7 @@ From PDO_4D (tested against 4D 21.2) and tabularis-4d. Confirm each point agains
 
 - Public repository `miyako/duckdb-fourd`, default branch `main`, MIT. Files: `README.md`, `CHANGELOG.md`, `LICENSE`, `THIRD_PARTY_NOTICES.md`, `SPEC.md` (this file, kept true as decisions change), `.github/workflows/`.
 - README: what it is in two sentences, a complete example, install, settings, types, what differs in 4D's SQL, errors, limits, developing. Plain words, no claims that a test does not back.
-- GitHub Actions pinned by commit SHA, `permissions: contents: read` by default, checkouts without persisted credentials. Pull requests run the replay suite on macOS arm64 and x86_64, Windows x64, Linux x86_64 and arm64.
+- GitHub Actions pinned by commit SHA, `permissions: contents: read` by default, checkouts without persisted credentials. Pull requests run the replay suite on macOS arm64 and x86_64 (which DuckDB builds only on request, `opt_in_archs`, and does not test itself), Windows x64, Linux x86_64 and arm64.
 - macOS arm64 runners are scarce: one job per architecture that builds everything in turn, and older runs of a pull request are cancelled.
 - macOS deployment target 13.0 (DuckDB's own build sets 11.0); Linux binaries built against glibc 2.28 where the toolchain allows (manylinux_2_28), otherwise the floor is stated.
 - **Signing.** (Does not apply here, see section 9: this project publishes no binaries itself.) Published binaries are signed: macOS with Developer ID, hardened runtime and notarisation; Windows through `miyako/4d-windows-signing`. This needs Apple secrets in the new repository (the same six names as in PDO_4D) and an entry in the signing policy, both of which only the owner can grant. The release workflow is manual, checks for them, and fails before it publishes anything unsigned.

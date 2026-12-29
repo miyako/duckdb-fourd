@@ -17,7 +17,7 @@ statement ok
 ATTACH 'host=127.0.0.1 port={FOURD_TEST_PORT} user=Designer' AS erp (TYPE fourd, READ_ONLY)
 
 query IIIIIIIIIIII
-SELECT id, uid, flag, small, long, big, amount, day, clock, label, body, extra FROM erp."Values" WHERE id = 1
+SELECT id, uid, flag, small, long, big, amount::VARCHAR, day, clock, label, body, extra FROM erp."Values" WHERE id = 1
 ----
 1	01234567-89ab-cdef-0123-456789abcdef	true	-5	100000	5000000000	0.1	2024-02-29	08:30:15	it's [bracketed]	grüße 日本語 😀	{"rank":1,"name":"é\"\\","list":[1,null,true]}
 
@@ -40,23 +40,23 @@ photo	BLOB
 extra	JSON
 
 query IIIIIII
-SELECT uid, flag, small, long, big, amount, day FROM erp."Values" WHERE id = 2
+SELECT uid, flag, small, long, big, amount::VARCHAR, day FROM erp."Values" WHERE id = 2
 ----
 ffffffff-ffff-ffff-ffff-ffffffffffff	false	32767	-2147483647	9007199254740991	1.7e+308	9999-12-31
 
 query IIIIII
-SELECT epoch(clock), length(label), body, octet_length(data), md5(data), length(extra::VARCHAR) FROM erp."Values" WHERE id = 2
+SELECT epoch(clock)::VARCHAR, length(label), body, octet_length(data), md5(data), length(extra::VARCHAR) FROM erp."Values" WHERE id = 2
 ----
 180000.0	255	lone � surrogate	1048576	96831ba5d47eb251996e7aa882bda9ca	5011
 
 # empty values are not NULL, but 4D answers NULL for an empty Text, BLOB, Picture and Object, and an empty date is NULL here
 query IIIIIIIIIIII
-SELECT flag, small, long, big, amount, day IS NULL, clock, label = '', body IS NULL, data IS NULL, photo IS NULL, extra IS NULL FROM erp."Values" WHERE id = 3
+SELECT flag, small, long, big, amount::VARCHAR, day IS NULL, clock, label = '', body IS NULL, data IS NULL, photo IS NULL, extra IS NULL FROM erp."Values" WHERE id = 3
 ----
 false	0	0	0	0.0	true	00:00:00	true	true	true	true	true
 
 query IIIIIIIIIIII
-SELECT flag, small, long, big, amount, day, clock, label, body, data, photo, extra FROM erp."Values" WHERE id = 4
+SELECT flag, small, long, big, amount::VARCHAR, day, clock, label, body, data, photo, extra FROM erp."Values" WHERE id = 4
 ----
 NULL	NULL	NULL	NULL	NULL	NULL	NULL	NULL	NULL	NULL	NULL	NULL
 
@@ -67,7 +67,7 @@ SELECT hex(data), hex(photo[1:8]) FROM (SELECT data, photo FROM erp."Values" WHE
 
 # fourd_query names and types what 4D sends
 query IIIIIIIIII
-SELECT * FROM fourd_query('erp', 'SELECT id, [uid], flag, small, [long], [big], amount, [day], [clock], label AS [Label] FROM [Values] WHERE id = 1')
+SELECT * REPLACE (AMOUNT::VARCHAR AS AMOUNT) FROM fourd_query('erp', 'SELECT id, [uid], flag, small, [long], [big], amount, [day], [clock], label AS [Label] FROM [Values] WHERE id = 1')
 ----
 1	0123456789ABCDEF0123456789ABCDEF	true	-5	100000	5000000000	0.1	2024-02-29	08:30:15	it's [bracketed]
 

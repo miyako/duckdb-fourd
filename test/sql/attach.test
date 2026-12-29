@@ -55,15 +55,15 @@ FROM erp.paris ORDER BY 1
 1	Ada
 3	Chloé
 
-# the example of the README
+# the example of the README; as text, because the test runner lets doubles differ by 1 %
 query III
-SELECT city, sum(total), rank() OVER (ORDER BY sum(total) DESC)
+SELECT city, sum(total)::VARCHAR, rank() OVER (ORDER BY sum(total) DESC)
 FROM erp.Orders JOIN erp.Customers USING (customer_id)
 GROUP BY city ORDER BY ALL
 ----
 Oslo	10000.0	2
-Paris	10050.0	1
-Tokyo	5075.0	3
+Paris	10100.0	1
+Tokyo	5025.0	3
 
 query I
 SELECT count(*) FROM erp.Numbers
