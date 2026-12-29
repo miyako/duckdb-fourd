@@ -13,7 +13,7 @@ extension:
 
 repo:
   github: miyako/fourd-duckdb
-  ref: 2777cc7c78ab6bb31c9cae60dfe3c478ebc097c8
+  ref: fc8d30ea4cb0ea79be6d4538b5bd6ee23b8ffbc3
 
 docs:
   hello_world: |
