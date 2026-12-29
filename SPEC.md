@@ -93,7 +93,7 @@ An interrupted query stops between pages, and closes the socket if 4D does not a
 
 DuckDB's transaction on an attached 4D maps to nothing on the 4D side in 0.1: each scan sees committed data at its own time. This is in the documentation in bold.
 
-Tried on 4D 21.2 (2026-12): **a 4D transaction does not give a stable view**, so there is nothing to propose for 0.2. After `START TRANSACTION`, a second session's UPDATE and DELETE were not held up by the records the first had read, and the first session's next SELECT showed them. Even one open result is not a snapshot: 4D picks the records when the statement runs and reads them when their page is fetched. A record changed meanwhile arrives with the new values; at one deleted meanwhile the reply ends with row status `0xFF` and error 1220. SQLlib_4D 2.0.0 does not know that status (it only expects `2`), so the connection has to be given up; the extension says what probably happened. A stable export needs a copy of the data file, or a time when nobody writes.
+Tried on 4D 21.2 (2026-12): **a 4D transaction does not give a stable view**, so there is nothing to propose for 0.2. After `START TRANSACTION`, a second session's UPDATE and DELETE were not held up by the records the first had read, and the first session's next SELECT showed them. Even one open result is not a snapshot: 4D picks the records when the statement runs and reads them when their page is fetched. A record changed meanwhile arrives with the new values; at one deleted meanwhile the reply ends with row status `0xFF` and error 1220. SQLlib_4D 2.0.1 recognises it: the query fails with that error, and the connection stays usable. (2.0.0 did not, and it looked like a lost connection.) A stable export needs a copy of the data file, or a time when nobody writes.
 
 ## 8. Tests
 
@@ -132,7 +132,7 @@ Accepted when: the example at the top runs against the live fixture; the propert
 
 ## A.1 Foundation
 
-- Built on [SQLlib_4D](https://github.com/miyako/SQLlib_4D) (`lib4d_sql`, C, multi-licensed, used under BSD), as a git submodule at `third_party/SQLlib_4D`, pinned to a release tag. Start with **v2.0.1** if it has been released, otherwise v2.0.0 and move up when it is. Nothing in the submodule is edited here; defects go upstream.
+- Built on [SQLlib_4D](https://github.com/miyako/SQLlib_4D) (`lib4d_sql`, C, multi-licensed, used under BSD), as a git submodule at `third_party/SQLlib_4D`, pinned to a release tag. Now at **v2.0.1**. Since that version `fourd_free_result` changes a list on the connection and may talk to the server, so freeing a result needs the connection's lock too. Nothing in the submodule is edited here; defects go upstream.
 - `FOURD_OPTIONS` (host, TLS, page size, protocol version) and the public `FOURD_API` functions in `lib4d_sql/fourd.h` are the only interface used, wherever that is enough. Where it is not, isolate the use of internals in one file and list it in the README's developer section.
 - The library is linked statically into the binary. Only the entry points the host needs are exported (macOS `-exported_symbol`, Linux version script, Windows `.def`), so that names never clash with other modules in the process.
 - A connection is not thread safe. The binding serialises calls on one connection, and never holds a runtime-wide lock (GIL and the like) while waiting for the network.

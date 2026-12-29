@@ -106,6 +106,7 @@ def make_certificates(folder):
 
 
 def main():
+    global failures
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     cli.add_options(parser)
     parser.add_argument("--record", metavar="HOST:PORT", help="write recordings/connections.txt again")
@@ -178,6 +179,12 @@ def main():
             run("server is gone", duckdb, server.port, "", query, "Cannot connect to 4D")
         with Server("replay", part) as server:
             run("server is gone within an answer", duckdb, server.port, "", query, "Cannot connect to 4D")
+        # 4D puts 0xFF and an error in place of a record that is gone, and the connection goes on
+        header, end, _ = lines[position + 1].rpartition(r"\r\n\r\n")
+        gone = write("gone.txt", lost + header + end + r"\377\304\004\000\000" + "\n" + "".join(lines[position + 2 :]))
+        with Server("replay", gone) as server:
+            run("record deleted meanwhile", duckdb, server.port, "", query, "4D error 1220")
+        failures += server.process.returncode
         with Server("replay", silence) as server:
             run("no answer, read_timeout=2", duckdb, server.port, "read_timeout=2", query, "did not answer within 2")
         with Server("silent") as server:

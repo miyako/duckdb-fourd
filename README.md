@@ -157,7 +157,7 @@ The tests compare thousands of random filters with and without `fourd_pushdown`.
 **4D knows nothing of DuckDB's transactions. Every scan sees what is committed at its own time, so two tables of one
 query, or the same table twice, can show different states.** It goes further: 4D picks the records when the query
 starts, but reads each one when its page is fetched. A record that is changed meanwhile arrives with the new values. One
-that is deleted meanwhile stops the query with an error; run it again, or export while nobody deletes. A transaction of
+that is deleted meanwhile stops the query with 4D's error 1220; run it again, or export while nobody deletes. A transaction of
 4D's SQL does not help: other sessions' changes are visible in it.
 
 ## Errors

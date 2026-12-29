@@ -77,12 +77,15 @@ public:
 private:
 	friend class FourdPool;
 
-	void CloseStatement() noexcept;
+	//! Tell 4D that no more rows are wanted. With release, free the result too.
+	void CloseStatement(bool release) noexcept;
 	void BufferChanged();
 
 	shared_ptr<FourdPool> pool;
 	shared_ptr<FourdConnection> connection;
 	unique_ptr<Impl> impl;
+	//! The statement needs no closing on the server any more
+	bool closed = false;
 	//! First row that has not been read
 	idx_t position = 0;
 	//! Average bytes of a row in the last page

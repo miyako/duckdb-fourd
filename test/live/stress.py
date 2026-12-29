@@ -52,10 +52,13 @@ class Shell:
     def memory(self):
         return int(subprocess.check_output(["ps", "-o", "rss=", "-p", str(self.process.pid)])) // 1024
 
-    def connections(self, port):
+    def sockets(self, port):
         output = subprocess.run(["lsof", "-a", "-nP", "-p", str(self.process.pid), "-iTCP:%d" % port],
                                 capture_output=True).stdout.decode()
-        return output.count("ESTABLISHED")
+        return [line.split()[-2] for line in output.splitlines() if "ESTABLISHED" in line]
+
+    def connections(self, port):
+        return len(self.sockets(port))
 
 
 def main():
@@ -85,6 +88,21 @@ def main():
             print(output[:1000])
         shell.process.communicate()
 
+    # results that are given up early while other scans use the same connection
+    shell = Shell(options, 1)
+    shell.ask("SET fourd_page_size=100;")
+    sql = "SELECT " + ", ".join(
+        "(SELECT count(*) FROM (SELECT id FROM erp.Numbers WHERE c <> 'x%d' LIMIT 3))" % i if i % 2 else
+        "(SELECT sum(id) FROM erp.Numbers WHERE id > %d)" % i for i in range(8)) + ";"
+    expected = "|".join("3" if i % 2 else str(12517506 - i * (i + 1) // 2) for i in range(8))
+    start = time.time()
+    output = shell.ask(sql * 60)
+    report(output == "\n".join([expected] * 60) and shell.connections(options.port) == 1,
+           "240 scans given up on a shared connection, %.1f s" % (time.time() - start))
+    if output != "\n".join([expected] * 60):
+        print(output[:1000])
+    shell.process.communicate()
+
     shell = Shell(options, 4)
     memory = []
     first = None
@@ -109,17 +127,19 @@ def main():
          "UPDATE [Orders] SET [total] = 243.75 WHERE [order_id] = 195", "200|777777.0"),
         ("DELETE FROM [Orders] WHERE [order_id] = 195",
          "INSERT INTO [Orders] ([order_id], [customer_id], [order date], [total]) VALUES (195, 1, '2024-07-14', 243.75)",
-         "probably because it was deleted while the query was running"),
+         "4D error 1220"),
     ):
         shell = Shell(options, 1)
         shell.ask("PREPARE p AS SELECT count(*), max(\"TOTAL\") FROM "
                   "fourd_query('erp', 'SELECT order_id, total FROM Orders');")
+        before = shell.sockets(options.port)
         server.change(change)
         output = shell.ask("EXECUTE p;")
         after = shell.ask("SELECT count(*) > 198 FROM erp.Orders;")
+        same = before == shell.sockets(options.port) and len(before) == 1
         server.change(undo)
         shell.process.communicate()
-        report(expected in output and after == "true", "%s while a result is open: %s" % (change.split()[0], output))
+        report(expected in output and after == "true" and same, "%s while a result is open: %s" % (change.split()[0], output))
     sys.exit(0 if good else 1)
 
 

@@ -18,15 +18,11 @@
 namespace duckdb {
 
 struct FourdResult::Impl {
+	//! Freed by FourdResult, with the lock of the connection
 	FOURD_RESULT *result = nullptr;
 	//! Index in the buffered page of the first row that has not been read
 	idx_t page_offset = 0;
 
-	~Impl() {
-		if (result) {
-			fourd_free_result(result);
-		}
-	}
 	//! The cell of an unread buffered row
 	const FOURD_ELEMENT &Cell(idx_t row, idx_t column) const {
 		return result->elmt[(page_offset + row) * result->row_type.nbColumn + column];

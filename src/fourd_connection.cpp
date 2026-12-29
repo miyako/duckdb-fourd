@@ -357,6 +357,8 @@ static const KnownError KNOWN_ERRORS[] = {
     {1111, "HY105", "incompatible parameter type"},
     {1112, "42000", "the function does not exist"},
     {1113, "22012", "division by zero"},
+    {1220, "HY000",
+     "a record could not be loaded, probably because it was deleted while the query was running; run the query again"},
     {1124, "HY004", "values of different types in one predicate"},
     {1203, "HYC00", "4D does not implement this"},
     {1214, "22003", "value out of range"},
@@ -398,10 +400,28 @@ public:
 		if (server->connected) {
 			fourd_socket_disconnect(server);
 		}
+		FreeAbandoned();
 		fourd_free(server);
 	}
 
 	void Open(ClientContext &context, const FourdOptions &options);
+	//! Leave a result to whoever has the connection's lock next
+	void Abandon(FOURD_RESULT *result) noexcept {
+		try {
+			std::lock_guard<std::mutex> guard(abandoned_lock);
+			abandoned.push_back(result);
+		} catch (...) { // NOLINT: called from a destructor; without memory it is freed with the process
+		}
+	}
+	//! Free such results. Needs the lock.
+	void FreeAbandoned() noexcept {
+		std::lock_guard<std::mutex> guard(abandoned_lock);
+		for (auto &result : abandoned) {
+			result->id_statement = 0;
+			fourd_free_result(result);
+		}
+		abandoned.clear();
+	}
 	//! Whether an idle connection can still be used. The server only ever answers, so there is nothing to read on
 	//! one unless it was closed.
 	bool IsAlive() const {
@@ -433,8 +453,10 @@ public:
 	FOURD *server = nullptr;
 	shared_ptr<FourdWatchdog> watchdog;
 	uint32_t read_timeout = 0;
-	//! Held while talking to the server
+	//! Held while talking to the server, and while the library changes its list of results
 	std::timed_mutex io_lock;
+	std::mutex abandoned_lock;
+	vector<FOURD_RESULT *> abandoned;
 	//! Open results, protected by the pool's lock
 	idx_t users = 0;
 };
@@ -470,7 +492,7 @@ void FourdConnection::Open(ClientContext &context, const FourdOptions &options) 
 	}
 	auto internal = fourd_internal(server);
 	fourd_options_init(&internal->options);
-	internal->options.connect_timeout_ms = options.connect_timeout * 1000;
+	internal->options.connect_timeout_ms = options.connect_timeout * 1000 + 1000; // the watchdog is first
 	internal->options.tls_mode = FOURD_TLS_MODE(options.ssl_mode);
 	internal->options.tls_ca_file = options.ssl_ca.empty() ? nullptr : options.ssl_ca.c_str();
 	internal->options.tls_cert_file = options.ssl_cert.empty() ? nullptr : options.ssl_cert.c_str();
@@ -491,8 +513,7 @@ void FourdConnection::Open(ClientContext &context, const FourdOptions &options) 
 #endif
 		return FOURD_OK;
 	};
-	// fourd_connect_ex() is not used because in 2.0.0 it asks for JPEG pictures only, which makes 4D send every
-	// other picture as NULL, and because its timeout leaves out the login.
+	// fourd_connect_ex() is not used because it has no choice of picture formats, and cannot be interrupted.
 	auto status = connect();
 	if (status == FOURD_OK && options.ssl_mode != FOURD_TLS_DISABLED) {
 		{
@@ -686,7 +707,7 @@ FourdResult::FourdResult(shared_ptr<FourdPool> pool_p, shared_ptr<FourdConnectio
 }
 
 FourdResult::~FourdResult() {
-	CloseStatement();
+	CloseStatement(true);
 	pool->Release(*connection);
 }
 
@@ -702,32 +723,46 @@ string FourdResult::ColumnName(idx_t column) const {
 	return impl->result->row_type.Column[column].sColumnName;
 }
 
-void FourdResult::CloseStatement() noexcept {
+void FourdResult::CloseStatement(bool release) noexcept {
 	auto result = impl->result;
-	if (!result || result->id_statement == 0) {
+	if (!result || (closed && !release)) {
 		return;
 	}
 	try {
-		// a scan that shares the connection may be waiting for its page; do not hold up the end of this one
-		std::unique_lock<std::timed_mutex> io(connection->io_lock, GOODBYE_TIMEOUT);
-		if (!io.owns_lock() || !connection->IsAlive()) {
+		// A scan that shares the connection may be waiting for its page; do not hold up the end of this one. The
+		// library keeps a list of the results of a connection, so even freeing one needs the lock.
+		std::unique_lock<std::timed_mutex> io(connection->io_lock, std::defer_lock);
+		if (closed ? io.try_lock() : io.try_lock_for(GOODBYE_TIMEOUT)) {
+			if (!closed && result->id_statement != 0 && connection->IsAlive()) {
+				IgnoreSigpipe no_sigpipe;
+				int status;
+				{
+					WatchedCall watch(*connection->watchdog, connection->server->socket, nullptr,
+					                  Clock::now() + GOODBYE_TIMEOUT);
+					status = fourd_close_statement(result);
+				}
+				if (status != FOURD_OK) {
+					connection->DisconnectIfLost();
+					if (!connection->IsConnected()) {
+						pool->Forget(*connection);
+					}
+				}
+			}
+			closed = true;
+			// closed or lost: the library has nothing to tell the server any more
+			result->id_statement = 0;
+			if (release) {
+				impl->result = nullptr;
+				fourd_free_result(result);
+				connection->FreeAbandoned();
+			}
 			return;
 		}
-		IgnoreSigpipe no_sigpipe;
-		int status;
-		{
-			WatchedCall watch(*connection->watchdog, connection->server->socket, nullptr,
-			                  Clock::now() + GOODBYE_TIMEOUT);
-			status = fourd_close_statement(result);
-		}
-		result->id_statement = 0;
-		if (status != FOURD_OK) {
-			connection->DisconnectIfLost();
-			if (!connection->IsConnected()) {
-				pool->Forget(*connection);
-			}
-		}
 	} catch (...) { // NOLINT: called from the destructor
+	}
+	if (release && impl->result) {
+		impl->result = nullptr;
+		connection->Abandon(result);
 	}
 }
 
@@ -766,7 +801,7 @@ void FourdResult::BufferChanged() {
 	}
 	if (idx_t(result.first_row) + result.row_count_sent >= result.row_count) {
 		// everything is here: 4D need not keep the statement
-		CloseStatement();
+		CloseStatement(false);
 	}
 }
 
@@ -814,13 +849,6 @@ idx_t FourdResult::Fetch(ClientContext &context, idx_t max_rows) {
 			    Clock::now() - start >= std::chrono::seconds(connection->read_timeout)) {
 				throw IOException("4D at %s did not answer within %d seconds (read_timeout)", pool->Options().Display(),
 				                  connection->read_timeout);
-			}
-			if (StringUtil::StartsWith(message, "unexpected row status") ||
-			    StringUtil::StartsWith(message, "server reported an error for")) {
-				// 4D reads the records when it sends them, and stops at one that is gone
-				throw IOException(
-				    "4D could not read a record of this result, probably because it was deleted while the "
-				    "query was running. Run the query again");
 			}
 			throw IOException("The connection to 4D at %s was lost: %s", pool->Options().Display(), message);
 		}
