@@ -52,7 +52,10 @@ def run(program, name, mode, address):
         server = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         port = server.stdout.readline().decode().strip()
     environment["FOURD_TEST_PORT"] = port
-    folder = tempfile.TemporaryDirectory()
+    # not in the system's folder for temporary files: the Python runner wants it on the drive it is started from
+    os.makedirs(os.path.join(ROOT, "build"), exist_ok=True)
+    folder = tempfile.TemporaryDirectory(dir=os.path.join(ROOT, "build"))
+    environment["PYTHONUTF8"] = "1"
     test_file = "test/sql/%s.test" % name
     if program[-1] == "--test-dir":
         # the Python runner takes a folder, and does not know {FOURD_TEST_PORT}
