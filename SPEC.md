@@ -170,7 +170,7 @@ From PDO_4D (tested against 4D 21.2) and tabularis-4d. Confirm each point agains
 - Several statements in one request run, but only the last one's result comes back.
 - A row error after the first page, such as a division by zero in the select list, crashes the 4D 21.2 server (found by fourd-dotnet).
 - Transactions: `START TRANSACTION`, `COMMIT TRANSACTION`, `ROLLBACK TRANSACTION`. Isolation levels cannot be chosen. A server has one database; there is no `USE`.
-- Rolling back the first record a table ever had leaves the table unreadable (4D 21.2; a server error, 1220).
+- If the first record a table ever had is read inside the transaction that added it, and then rolled back, 4D cannot read the table (error 1220) until another record is added (21.2, 21.3 LTS, 21 R5). Without the read it is fine.
 - A `UNIQUE` column in a table without a primary key rejects every insert with 1248; `PRIMARY KEY` works.
 - DDL locks the schema: parallel DDL fails with 1208 or 1167.
 
