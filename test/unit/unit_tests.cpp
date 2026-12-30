@@ -23,6 +23,7 @@
 #include "duckdb/planner/expression/bound_constant_expression.hpp"
 #include "duckdb/planner/expression/bound_operator_expression.hpp"
 
+#include <atomic>
 #include <chrono>
 #include <cstdio>
 #include <limits>
@@ -308,30 +309,44 @@ static void TestInterrupt(const string &port) {
 	ask("ATTACH 'host=127.0.0.1 user=Designer port=" + port + "' AS erp (TYPE fourd, READ_ONLY)");
 	ask("SET fourd_page_size=1");
 	const string slow = "SELECT count(a.id + b.id) FROM erp.Numbers a JOIN erp.Numbers b ON a.id = b.id";
+	// the first query is slower than those that follow
+	EQUAL(ask(slow), "5003");
 	auto start = Clock::now();
 	EQUAL(ask(slow), "5003");
 	auto full = milliseconds(start);
 	idx_t stopped = 0;
+	idx_t late = 0;
+	std::atomic<bool> answered(false);
 	for (idx_t i = 0; i < 20; i++) {
 		// at another moment each time: connecting, reading the catalogue, the first page, between pages
 		if (i % 4 == 0) {
 			ask("CALL fourd_clear_cache()");
 		}
 		int64_t took = 0;
+		bool too_late = false;
+		answered = false;
 		std::thread interrupt([&]() {
 			std::this_thread::sleep_for(std::chrono::milliseconds(full * int64_t(i) / 25));
 			start = Clock::now();
+			too_late = answered;
 			connection.Interrupt();
 		});
 		auto answer = ask(slow);
+		answered = true;
 		interrupt.join();
 		took = milliseconds(start);
-		stopped += StringUtil::Contains(answer, "INTERRUPT") ? 1 : 0;
+		bool interrupted = StringUtil::Contains(answer, "INTERRUPT");
+		stopped += interrupted ? 1 : 0;
+		late += too_late ? 1 : 0;
+		if (!interrupted && !too_late) {
+			printf("interrupt %d after %d ms came to nothing: %s\n", int(i), int(full * int64_t(i) / 25),
+			       answer.c_str());
+		}
 		Check(took < 1500, "an interrupt took " + to_string(took) + " ms", __LINE__);
 		// what follows is not disturbed
 		EQUAL(ask("SELECT count(*) FROM erp.Orders"), "200");
 	}
-	printf("%d of 20 interrupts stopped a query of %d ms\n", int(stopped), int(full));
+	printf("%d of 20 interrupts stopped a query of %d ms, %d came after its end\n", int(stopped), int(full), int(late));
 	CHECK(stopped >= 10);
 }
 

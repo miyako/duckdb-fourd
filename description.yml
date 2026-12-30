@@ -1,4 +1,4 @@
-# For duckdb/community-extensions: extensions/fourd/description.yml. ref is a commit with the code of version 0.1.0.
+# For duckdb/community-extensions: extensions/fourd/description.yml. ref is the commit of the tag v0.1.0.
 extension:
   name: fourd
   description: Attaches 4D databases read only, through the SQL server built into 4D
@@ -13,7 +13,7 @@ extension:
 
 repo:
   github: miyako/fourd-duckdb
-  ref: c29ec5535fe5f914f7392459186bb93e3792ab0e
+  ref: ebce13ddefecf294d34018bcc5205f6c8a7e21a5
 
 docs:
   hello_world: |
