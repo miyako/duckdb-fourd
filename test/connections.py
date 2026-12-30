@@ -57,10 +57,12 @@ def check(name, output, seconds, expected, longest):
         print("  expected %r within %s s, got %r" % (expected, longest, output[-1500:]))
 
 
-def run(name, duckdb, port, settings, query, expected, longest=8.0, interrupt_after=None, password=PASSWORD):
+def run(name, duckdb, port, settings, query, expected, longest=8.0, interrupt_after=None, password=PASSWORD,
+        open_files=()):
     start = time.time()
     process = subprocess.Popen(duckdb + ["-c", script(port, password + settings, query)],
-                               stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+                               stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                               pass_fds=open_files)
     if interrupt_after:
         time.sleep(interrupt_after)
         start = time.time()
@@ -192,8 +194,20 @@ def main():
         with Server("silent") as server:
             run("no answer to the TLS handshake", duckdb, server.port, "connect_timeout=2 sslmode=required", query,
                 "no answer within 2 seconds")
-        run("nobody listens", duckdb, "1", "connect_timeout=2", query, "Cannot connect to 4D at 127.0.0.1:1")
+        # a refusal is reported at once, not after the timeout
+        run("nobody listens", duckdb, "1", "connect_timeout=20", query, "Cannot connect to 4D at 127.0.0.1:1")
         if os.name != "nt":
+            # select() has no room for descriptors from 1024
+            import resource
+
+            soft, hard = resource.getrlimit(resource.RLIMIT_NOFILE)
+            if soft != resource.RLIM_INFINITY and soft < 4096:
+                resource.setrlimit(resource.RLIMIT_NOFILE, (4096, hard))
+            files = [os.open(os.devnull, os.O_RDONLY) for _ in range(1100)]
+            with Server("replay", recording) as server:
+                run("1100 open files", duckdb, server.port, "", query, "seed", open_files=files)
+            for file in files:
+                os.close(file)
             with Server("replay", silence) as server:
                 run("interrupt while 4D is silent", duckdb, server.port, "", query, "stopped", 3.0, 2.0)
             with Server("silent") as server:

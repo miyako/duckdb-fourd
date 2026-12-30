@@ -2,7 +2,7 @@
 
 ## 0.1.0
 
-First version, for DuckDB 2.0.1, on top of [SQLlib_4D](https://github.com/miyako/SQLlib_4D) 2.0.1. Tested with
+First version, for DuckDB 2.0.1, on top of [SQLlib_4D](https://github.com/miyako/SQLlib_4D) 2.0.2. Tested with
 4D 21.2.
 
 - `ATTACH … (TYPE fourd)` shows the tables and views of a 4D database, read only.
